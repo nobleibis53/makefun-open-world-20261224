@@ -4,27 +4,39 @@
 export function drawWreck(ctx, x, y, t) {
   ctx.save();
   ctx.translate(x, y);
-  // Broken fuselage
+  // Scorch mark under the wreck
+  ctx.fillStyle = 'rgba(60,50,40,0.5)';
+  ctx.beginPath();
+  ctx.ellipse(6, 10, 34, 11, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  // Fuselage with a tail fin so the wreck reads as a plane at a glance
   ctx.fillStyle = '#b9b3a4';
   ctx.beginPath();
   ctx.ellipse(0, 0, 42, 18, -0.4, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#8e887a';
+  ctx.fillStyle = '#c94b40'; // red tail stripe
   ctx.beginPath();
-  ctx.ellipse(-14, -4, 20, 12, -0.4, 0, Math.PI * 2);
+  ctx.ellipse(-30, -8, 10, 8, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  // Torn tail fin
+  ctx.fillStyle = '#a49e90';
+  ctx.beginPath();
+  ctx.moveTo(-34, -6);
+  ctx.lineTo(-52, -30);
+  ctx.lineTo(-38, -22);
+  ctx.closePath();
   ctx.fill();
   // Torn wing
-  ctx.fillStyle = '#a49e90';
   ctx.beginPath();
   ctx.moveTo(10, -8);
   ctx.lineTo(58, -34);
   ctx.lineTo(52, -22);
   ctx.closePath();
   ctx.fill();
-  // Scorch mark
-  ctx.fillStyle = 'rgba(60,50,40,0.5)';
+  // Cockpit window, dark and empty
+  ctx.fillStyle = '#3c3a36';
   ctx.beginPath();
-  ctx.ellipse(6, 10, 30, 10, -0.2, 0, Math.PI * 2);
+  ctx.ellipse(24, -8, 8, 5, -0.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }

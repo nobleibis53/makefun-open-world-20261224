@@ -122,6 +122,23 @@ export function drawWorld(ctx, state, t) {
 
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.fn();
+
+  // Beacon name tags when the camera is zoomed out (the aerial photo labels the route).
+  if (camera.zoom < 0.5) {
+    ctx.save();
+    ctx.font = 'bold 13px system-ui';
+    ctx.textAlign = 'center';
+    for (const b of state.quests.beacons) {
+      ctx.fillStyle = 'rgba(10,20,30,0.6)';
+      const w = ctx.measureText(b.name).width + 12;
+      ctx.beginPath();
+      ctx.roundRect(b.x - w / 2, b.y - 92, w, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = b.lit ? b.color : '#e8eef4';
+      ctx.fillText(b.name, b.x, b.y - 78);
+    }
+    ctx.restore();
+  }
 }
 
 function drawIslandShape(ctx, world, isl, inset, color) {
