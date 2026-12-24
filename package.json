@@ -1,0 +1,7 @@
+{
+  "name": "signal-islands",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Signal Islands — an original open-world rescue game for desktop browsers."
+}
