@@ -1,7 +1,11 @@
 # Signal Islands
 
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/nobleibis53/makefun-open-world-20261224/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/nobleibis53/makefun-open-world-20261224/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+
 An original open-world rescue game for desktop browsers, built for make.fun's
-*best open world game* bounty. You are a radio repairman who washed ashore on a
+*Make the best open world game* bounty ($175 in USDC). You are a radio repairman who washed ashore on a
 five-island archipelago when your plane went down. Salvage a radio part at each
 island's landmark, repair its dead beacon tower (arrow-sequence minigame), and
 light all five to call the rescue plane home.
