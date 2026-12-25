@@ -14,31 +14,31 @@ export const WORLD = {
 // biome drives palette, landmark and ambience; radii are base size in world units.
 export const ISLANDS = [
   {
-    id: 0, name: 'Crash Cove', biome: 'start',
+    id: 0, name: 'Crash Cove', biome: 'start', tag: 'where you washed ashore',
     x: 700, y: 2300, r: 300, bumps: 10,
     landmark: 'wreck',          // the plane wreck you fell out of
     palette: { sand: '#e8d8a0', grass: '#7bb661', dark: '#4e7d3a', rock: '#8d8d7e' },
   },
   {
-    id: 1, name: 'Lantern Isle', biome: 'lighthouse',
+    id: 1, name: 'Lantern Isle', biome: 'lighthouse', tag: 'the keeper still climbs',
     x: 1500, y: 1450, r: 280, bumps: 9,
     landmark: 'lighthouse',
     palette: { sand: '#e6d49a', grass: '#8fbc6a', dark: '#5d8a42', rock: '#9a9a8c' },
   },
   {
-    id: 2, name: 'Wreckwind Shoal', biome: 'windswept',
+    id: 2, name: 'Wreckwind Shoal', biome: 'windswept', tag: 'grinding grain since the wreck',
     x: 2650, y: 1950, r: 320, bumps: 12,
     landmark: 'windmill',
     palette: { sand: '#dcc98e', grass: '#a9b46a', dark: '#77854a', rock: '#a09a86' },
   },
   {
-    id: 3, name: 'Ember Rise', biome: 'volcanic',
+    id: 3, name: 'Ember Rise', biome: 'volcanic', tag: 'the crater still breathes',
     x: 3300, y: 900, r: 300, bumps: 11,
     landmark: 'volcano',
     palette: { sand: '#cf9d74', grass: '#8a6a4e', dark: '#5f4632', rock: '#5b4a42' },
   },
   {
-    id: 4, name: 'Starwatch Point', biome: 'alpine',
+    id: 4, name: 'Starwatch Point', biome: 'alpine', tag: 'the telescope remembers',
     x: 1000, y: 700, r: 290, bumps: 10,
     landmark: 'observatory',
     palette: { sand: '#d9d3b4', grass: '#6f9f8a', dark: '#48705f', rock: '#7f8a94' },
@@ -90,5 +90,31 @@ export const CAMERA = {
 export const DAYNIGHT = {
   cycleSeconds: 240,  // full day
 };
+
+// The living layer: seabirds circling the islands, a tramp steamer crossing open water,
+// dolphins on fixed beats, and buoys marking the main crossing lanes. Positions are picked
+// so the staged photos (FROZEN_T 37.42) catch each dolphin mid-leap and the steamer in frame.
+export const WILDLIFE = {
+  gulls: 12,            // wheeling around whichever island is nearest their orbit anchor
+  gullHeight: 46,       // pixels above the ground they shadow
+  dolphins: [
+    { x: 1700, y: 1150, dir: 1, period: 6.5, phase: 2.56 },  // leaps in the boat photo
+    { x: 2250, y: 1150, dir: -1, period: 7.8, phase: 3.98 },  // mid-leap in the aerial
+    { x: 1600, y: 1900, dir: 1, period: 8.6, phase: 7.73 },   // south lane, aerial visible
+  ],
+  tramp: { x: 2450, y: 1050, ang: 0.55, s: 2.2 }, // steaming across the strait, in the boat photo
+};
+
+// Channel buoys marking the crossing lanes between islands (phase staggers their lamps).
+export const BUOYS = [
+  { x: 1120, y: 1920, phase: 0.0 },
+  { x: 1980, y: 1620, phase: 1.1 },
+  { x: 2400, y: 1180, phase: 2.2 },
+  { x: 2980, y: 1450, phase: 3.3 },
+  { x: 3620, y: 640, phase: 4.4 },
+  { x: 820, y: 1120, phase: 5.5 },
+  { x: 1900, y: 700, phase: 0.7 },
+  { x: 3320, y: 2560, phase: 1.9 },
+];
 
 export const SEED = 20261224; // fixed world seed: every run is identical

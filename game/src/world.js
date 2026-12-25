@@ -26,6 +26,7 @@ export class World {
       rocks: [],
     }));
     this.decorate();
+    this.decorateLiving();
     this.docks = this.islands.map((isl, i) => this.dockFor(i));
     this.explored = new Set(); // minimap fog cells
   }
@@ -45,6 +46,66 @@ export class World {
         else isl.rocks.push({ x, y, s: 0.7 + this.rng() * 0.7 });
       }
     }
+  }
+
+  // The living layer, on its own rng stream so tree positions never shift:
+  // dock huts, a campsite, reefs awash offshore, a sunken skiff in a bay, gull orbits.
+  decorateLiving() {
+    const rng = makeRng(SEED + 7);
+    this.gulls = [];
+    for (let i = 0; i < 12; i++) {
+      const isl = this.islands[i % this.islands.length];
+      this.gulls.push({
+        cx: isl.x, cy: isl.y,
+        radius: isl.r * (0.75 + rng() * 0.55),
+        speed: 0.25 + rng() * 0.3,      // radians per second along the orbit
+        phase: rng() * Math.PI * 2,      // where on the orbit it starts
+        flap: rng() * Math.PI * 2,       // wing-flap offset
+        drift: rng() * Math.PI * 2,      // vertical bob phase
+      });
+    }
+    for (const isl of this.islands) {
+      isl.huts = [];
+      isl.camp = null;
+      isl.reefs = [];
+      isl.skiff = null;
+      // Two dock huts flanking the shore near the landing side.
+      const dockAng = Math.atan2(1500 - isl.y, 2000 - isl.x);
+      for (let h = 0; h < 2; h++) {
+        const a = dockAng + (h === 0 ? 0.85 : -0.95);
+        const r = this.islandRadiusAt(isl, a) * (h === 0 ? 0.62 : 0.5);
+        const x = isl.x + Math.cos(a) * r;
+        const y = isl.y + Math.sin(a) * r;
+        if (this.isLand(x, y)) isl.huts.push({ x, y, s: 0.9 + rng() * 0.35, flip: rng() > 0.5 });
+      }
+      // One survivor's camp on the far side of the island from the dock.
+      const ca = dockAng + Math.PI + (rng() - 0.5) * 0.7;
+      const cr = this.islandRadiusAt(isl, ca) * (0.45 + rng() * 0.2);
+      const cx = isl.x + Math.cos(ca) * cr;
+      const cy = isl.y + Math.sin(ca) * cr;
+      if (this.isLand(cx, cy)) isl.camp = { x: cx, y: cy, s: 0.85 + rng() * 0.4 };
+      // Reefs awash just off the coast, two to three per island.
+      const reefCount = 2 + (rng() > 0.5 ? 1 : 0);
+      for (let k = 0; k < reefCount; k++) {
+        const ra = rng() * Math.PI * 2;
+        const rr = this.islandRadiusAt(isl, ra) + 55 + rng() * 70;
+        isl.reefs.push({ x: isl.x + Math.cos(ra) * rr, y: isl.y + Math.sin(ra) * rr, s: 0.8 + rng() * 0.5 });
+      }
+      // A half-sunken skiff in one bay per island (only where it is clearly offshore).
+      const sa = rng() * Math.PI * 2;
+      const sr = this.islandRadiusAt(isl, sa) + 38 + rng() * 30;
+      isl.skiff = { x: isl.x + Math.cos(sa) * sr, y: isl.y + Math.sin(sa) * sr, ang: rng() * Math.PI * 2 };
+    }
+  }
+
+  // Where each gull is right now, so the renderer can sort them with everything else.
+  gullAt(gull, t) {
+    const a = gull.phase + t * gull.speed;
+    return {
+      x: gull.cx + Math.cos(a) * gull.radius,
+      y: gull.cy + Math.sin(a) * gull.radius - 30 - Math.sin(t * 0.9 + gull.drift) * 8,
+      phase: gull.flap,
+    };
   }
 
   // Angular radius of an island at heading t (interpolated over its bump ring).

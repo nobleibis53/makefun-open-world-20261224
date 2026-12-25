@@ -1,0 +1,133 @@
+// shots.js — staged "press-photo" scenarios: each ?shot= preset freezes the world clock,
+// sets player/quest state to its most legible moment, and seeds deterministic particles.
+// Screenshots must be byte-identical across runs, so no Math.random here — a seeded rng only.
+import { makeRng } from './random.js';
+import { drawRoute } from './render.js';
+import { CAMERA } from './config.js';
+
+const FROZEN_T = 37.42; // one bright-morning instant, same in every shot
+
+export function isShotMode() {
+  return new URLSearchParams(location.search).has('shot');
+}
+
+export function shotName() {
+  return new URLSearchParams(location.search).get('shot') ?? '';
+}
+
+// Stage the world to the shot's story, then mark done after the renderer has drawn twice.
+export function stageShot(state, t) {
+  const shot = shotName();
+  const rng = makeRng(777);
+  state.frozenT = FROZEN_T;
+  state.sky.t = 106; // bright morning in every photo (sun high on the day arc)
+
+  if (shot === 'overview') {
+    // Aerial of the whole archipelago: 2 beacons already lit, route dashed in.
+    state.quests.beacons[0].lit = true;
+    state.quests.beacons[1].lit = true;
+    state.quests.parts.forEach((p) => { p.taken = false; });
+    for (let i = 0; i < 400; i++) {
+      const x = rng() * 4000, y = rng() * 3000;
+      if (Math.hypot(x - 1000, y - 1500) < 1400) state.world.explore(x, y);
+    }
+    state.camera.targetZoom = CAMERA.aerialZoom;
+    state.camera.x = 2000;
+    state.camera.y = 1500;
+    state.camera.snap(2000, 1500);
+    state.overviewRoute = true;
+    // The aerial map breathes: no island banner over the chart.
+    state.bannerIsland = -1;
+    state.bannerT = -10;
+    drawRoute(state.ctx, state.quests);
+  } else if (shot === 'task') {
+    // Wreck on Crash Cove: part sparkling, prompt up, quest log telling the story,
+    // the island banner freshly landed, gulls wheeling overhead.
+    const p = state.quests.parts[0];
+    p.taken = false;
+    state.player.x = p.x - 30;
+    state.player.y = p.y - 6;
+    state.player.facing = 0.5;
+    state.player.lastHeading = 0.35; // compass reads a walk toward the wreck
+    state.promptText = 'Take the radio part';
+    for (let i = 0; i < 14; i++) {
+      state.particles.push({
+        x: p.x + (rng() - 0.5) * 26, y: p.y + (rng() - 0.5) * 22,
+        vx: 0, vy: -14 - rng() * 22, life: 2.2, age: rng() * 1.6, kind: 'sparkle', color: '#ffe98a',
+      });
+    }
+    state.world.explore(state.player.x, state.player.y);
+    state.quests.pushLog('Found radio part #1 at Crash Cove');
+    state.quests.pushLog('Woke up on the beach. Radio is dead.');
+    state.bannerIsland = 0;   // "CRASH COVE" banner held mid-fade
+    state.bannerT = 1.2;
+    state.camera.snap(state.player.x, state.player.y);
+  } else if (shot === 'boat') {
+    // Mid-strait open water toward Wreckwind Shoal, wake foam trailing, lighthouse behind,
+    // a channel buoy ticking past and dolphins on the crossing lanes.
+    state.quests.beacons[0].lit = true;
+    const boat = state.boat;
+    boat.x = 2200; boat.y = 1300; boat.ang = 0.55;
+    boat.vx = Math.cos(boat.ang) * 220; boat.vy = Math.sin(boat.ang) * 220;
+    boat.manned = true;
+    state.player.onBoat = true;
+    state.player.x = boat.x; state.player.y = boat.y;
+    state.player.lastHeading = 0.55;
+    for (let i = 0; i < 26; i++) {
+      const back = 20 + rng() * 70;
+      state.particles.push({
+        x: boat.x - Math.cos(boat.ang) * back + (rng() - 0.5) * 20,
+        y: boat.y - Math.sin(boat.ang) * back + (rng() - 0.5) * 20,
+        vx: 0, vy: 6, life: 1.2, age: rng() * 0.9, kind: 'foam',
+      });
+    }
+    for (let i = 0; i < 60; i++) {
+      state.world.explore(700 + rng() * 900, 1300 + rng() * 1000);
+    }
+    state.bannerIsland = -1; // open water: no banner
+    state.bannerT = -10;
+    state.camera.snap(boat.x, boat.y);
+  } else if (shot === 'progress') {
+    // Three beacons burning, ostrich nearby, minimap chart half-drawn, salvage tally
+    // ticking, compass needle hunting the next target.
+    state.quests.beacons[0].lit = true;
+    state.quests.beacons[1].lit = true;
+    state.quests.beacons[2].lit = true;
+    state.quests.parts[0].taken = true;
+    state.quests.parts[1].taken = true;
+    state.player.carriedPart = 2;
+    state.player.x = 1600; state.player.y = 1500;
+    state.player.lastHeading = -0.8;
+    state.ostrich.x = state.player.x + 60;
+    state.ostrich.y = state.player.y + 24;
+    state.promptText = 'Repair the Lantern Isle Beacon';
+    for (let i = 0; i < 300; i++) {
+      const x = 300 + rng() * 2600, y = 400 + rng() * 2200;
+      if (rng() < 0.75) state.world.explore(x, y);
+    }
+    state.quests.pushLog('Lantern Isle Beacon is LIT');
+    state.quests.pushLog('Found radio part #2 at Lantern Isle');
+    state.quests.pushLog('Found radio part #1 at Crash Cove');
+    state.bannerIsland = 1;   // "LANTERN ISLE" banner, freshly waded ashore
+    state.bannerT = 1.2;
+    state.camera.snap(state.player.x, state.player.y);
+    // Beacon embers, frozen mid-rise
+    for (const b of state.quests.beacons) {
+      if (!b.lit) continue;
+      for (let i = 0; i < 8; i++) {
+        state.particles.push({
+          x: b.x + (rng() - 0.5) * 20, y: b.y - 52 - rng() * 30,
+          vx: (rng() - 0.5) * 20, vy: -40 - rng() * 30, life: 1.4, age: rng() * 1.1,
+          kind: 'ember', color: b.color,
+        });
+      }
+    }
+  }
+
+  // Toast so the HUD reads alive in every photo.
+  state.toasts.push({ text: 'Signal Islands — salvage, repair, signal home', age: 0.4, life: 4 });
+}
+
+export function shotDone() {
+  window.__shotDone = true;
+}

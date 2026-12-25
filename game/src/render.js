@@ -1,7 +1,8 @@
 // render.js — camera and everything drawn in the world layer: water, islands, bridges,
 // trees, landmarks, beacons, vehicles, the player, and the aerial route for the overview.
-import { WORLD } from './config.js';
+import { WORLD, WILDLIFE, BUOYS } from './config.js';
 import { drawWreck, drawLighthouse, drawWindmill, drawVolcano, drawObservatory, drawBeacon } from './landmarks.js';
+import { drawHut, drawCamp, drawReef, drawSunkenSkiff, drawBuoy, drawGull, drawTramp, drawDolphin, drawSurfRing, drawPath } from './props.js';
 
 export class Camera {
   constructor(canvas) {
@@ -66,6 +67,18 @@ export function drawWorld(ctx, state, t) {
 
   // Islands: shallow rim then grass cap, both from the same bump ring so coasts match.
   for (const isl of world.islands) {
+    // The shelving shallows under every coast: a wide translucent band beyond the sand.
+    ctx.fillStyle = 'rgba(140,205,220,0.30)';
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      const r = Math.max(8, world.islandRadiusAt(isl, a) + 42);
+      const x = isl.x + Math.cos(a) * r;
+      const y = isl.y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
     drawIslandShape(ctx, world, isl, 26, isl.palette.sand);
     drawIslandShape(ctx, world, isl, 4, isl.palette.grass);
     // Center tint for volcanic
@@ -75,6 +88,29 @@ export function drawWorld(ctx, state, t) {
       ctx.arc(isl.x, isl.y, isl.r * 0.24, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Grass speckle: short deterministic dashes so meadows are not flat color.
+    ctx.strokeStyle = isl.palette.dark;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 2;
+    for (let g = 0; g < 26; g++) {
+      const ga = ((g * 97 + isl.id * 31) % 48) / 48 * Math.PI * 2;
+      const gr = world.islandRadiusAt(isl, ga) * (0.3 + ((g * 53) % 40) / 100);
+      const gx = isl.x + Math.cos(ga) * gr;
+      const gy = isl.y + Math.sin(ga) * gr;
+      ctx.beginPath();
+      ctx.moveTo(gx - 4, gy);
+      ctx.lineTo(gx + 4, gy - 3);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Dirt footpaths: from each dock to its beacon, so every island reads as lived-in.
+  for (let i = 0; i < world.islands.length; i++) {
+    const dock = world.docks[i];
+    const beacon = state.quests.beacons[i];
+    const a = { x: dock.x - Math.cos(dock.ang) * 26, y: dock.y - Math.sin(dock.ang) * 26 };
+    drawPath(ctx, a.x, a.y, beacon.x, beacon.y);
   }
 
   // Bridges
@@ -106,6 +142,10 @@ export function drawWorld(ctx, state, t) {
   for (const isl of world.islands) {
     for (const tr of isl.trees) drawables.push({ y: tr.y, fn: () => drawTree(ctx, tr, t) });
     for (const rk of isl.rocks) drawables.push({ y: rk.y, fn: () => drawRock(ctx, rk) });
+    for (const hut of isl.huts) drawables.push({ y: hut.y, fn: () => drawHut(ctx, hut, t) });
+    if (isl.camp) drawables.push({ y: isl.camp.y, fn: () => drawCamp(ctx, isl.camp, t) });
+    for (const reef of isl.reefs) drawables.push({ y: reef.y, fn: () => drawReef(ctx, reef, t) });
+    if (isl.skiff) drawables.push({ y: isl.skiff.y, fn: () => drawSunkenSkiff(ctx, isl.skiff, t) });
   }
   // Landmarks & beacons & quest parts
   for (const lm of state.landmarkList()) {
@@ -120,8 +160,21 @@ export function drawWorld(ctx, state, t) {
   drawables.push({ y: state.boat.y, fn: () => drawBoat(ctx, state.boat, t) });
   if (!state.player.onBoat) drawables.push({ y: state.player.y, fn: () => drawPlayer(ctx, state.player, t) });
 
+  // The living channel: buoys, the tramp steamer, dolphins, all on fixed beats.
+  for (const buoy of BUOYS) drawables.push({ y: buoy.y, fn: () => drawBuoy(ctx, buoy, t) });
+  drawables.push({ y: WILDLIFE.tramp.y, fn: () => drawTramp(ctx, WILDLIFE.tramp, t) });
+  for (const dol of WILDLIFE.dolphins) drawables.push({ y: dol.y, fn: () => drawDolphin(ctx, dol, t) });
+  // Gulls above it all, each on its wheeling orbit.
+  for (const gull of world.gulls) {
+    const g = world.gullAt(gull, t);
+    drawables.push({ y: g.y + 2000, fn: () => drawGull(ctx, g, t) }); // sky layer: sorted above ground
+  }
+
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.fn();
+
+  // Surf collars break against every coast, drawn over the props for a wet edge.
+  for (const isl of world.islands) drawSurfRing(ctx, world, isl, t);
 
   // Beacon name tags when the camera is zoomed out (the aerial photo labels the route).
   if (camera.zoom < 0.5) {

@@ -9,6 +9,7 @@ export class Player {
     this.vx = 0;
     this.vy = 0;
     this.facing = 0;      // radians, for drawing
+    this.lastHeading = 0; // last walked heading, for the compass tape
     this.anim = 0;        // gait clock
     this.jumping = 0;     // seconds left in a hop
     this.swimming = false;
@@ -49,6 +50,7 @@ export class Player {
 
     if (Math.hypot(this.vx, this.vy) > 8) {
       this.facing = Math.atan2(this.vy, this.vx);
+      this.lastHeading = this.facing; // compass tape follows where the player last walked
       this.anim += dt * (this.swimming ? 6 : Math.hypot(this.vx, this.vy) / 22);
     }
     this.world.explore(this.x, this.y);

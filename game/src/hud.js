@@ -1,18 +1,25 @@
 // hud.js — everything the player reads: minimap with fog, quest log, beacon progress,
 // interaction prompts, repair minigame, toasts, victory screen.
-import { WORLD, ISLANDS } from './config.js';
+import { WORLD, ISLANDS, BEACON_COLORS } from './config.js';
 
 const MM = { w: 200, h: 150, pad: 10 };
 
 export function drawHud(ctx, state, t) {
   drawBeaconProgress(ctx, state);
   drawMinimap(ctx, state);
-  drawQuestLog(ctx, state);
+  drawCompass(ctx, state);
+  drawQuestLog(ctx, state, t);
   drawPrompt(ctx, state);
   if (state.quests.minigame) drawMinigame(ctx, state);
   drawToasts(ctx, state);
   if (state.quests.victory) drawVictory(ctx, state, t);
   drawClock(ctx, state);
+  drawIslandBanner(ctx, state, t);
+}
+
+// The day's clock position: 0..1 through the cycle, so the HUD can draw its arc.
+function dayFraction(state) {
+  return (state.sky.t % 240) / 240;
 }
 
 // Five dots top-center: one per beacon, lit ones filled with their color.
@@ -96,16 +103,36 @@ function drawMinimap(ctx, state) {
   ctx.restore();
 }
 
-// Left panel: objective + event log.
-function drawQuestLog(ctx, state) {
-  const lines = [state.quests.objective()];
+// Left panel: objective, salvage tally, bearing to the next target, and the event log.
+function drawQuestLog(ctx, state, t) {
+  const { player, quests, world } = state;
+  const lines = [quests.objective()];
+  // The salvage tally: parts found out of five, with the carried one flagged.
+  const taken = quests.parts.filter((p) => p.taken).length;
+  const carried = player.carriedPart !== null;
+  // Bearing line: distance and compass point toward the next unlit beacon (or its part).
+  let bearing = null;
+  if (!quests.victory) {
+    const next = quests.beacons.find((b) => !b.lit);
+    const part = quests.parts[next.id];
+    const tx = part.taken ? next.x : part.x;
+    const ty = part.taken ? next.y : part.y;
+    const dx = tx - player.x, dy = ty - player.y;
+    const dist = Math.hypot(dx, dy);
+    const pts = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
+    const ang = Math.atan2(dy, dx);
+    const oct = pts[Math.round(((ang + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
+    const where = part.taken ? next.name : `${world.islands[next.id].name} radio part`;
+    bearing = `→ ${where} · ${Math.round(dist)} m ${oct}`;
+  }
   ctx.save();
   ctx.font = '12px system-ui';
-  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 28;
+  const allLines = bearing ? [...lines, bearing] : lines;
+  const w = Math.max(...allLines.map((l) => ctx.measureText(l).width)) + 28;
   const h = 52 + state.quests.log.length * 15;
   ctx.fillStyle = 'rgba(10,20,30,0.62)';
   ctx.beginPath();
-  ctx.roundRect(12, 12, Math.max(w, 230), h, 10);
+  ctx.roundRect(12, 12, Math.max(w, 250), h, 10);
   ctx.fill();
   ctx.fillStyle = '#8fd4ff';
   ctx.font = 'bold 12px system-ui';
@@ -115,6 +142,42 @@ function drawQuestLog(ctx, state) {
   ctx.font = '12px system-ui';
   let y = 48;
   for (const l of lines) { ctx.fillText(l, 24, y); y += 16; }
+  // Salvage tally: five little radio boxes, found ones filled gold, carried one blinking.
+  ctx.fillStyle = '#b8c6d4';
+  ctx.fillText('SALVAGE', 24, y + 4);
+  for (let i = 0; i < 5; i++) {
+    const bx = 88 + i * 18;
+    const got = quests.parts[i].taken || quests.beacons[i].lit; // a part used for a lit beacon counts
+    ctx.fillStyle = got ? '#ffd75e' : 'rgba(255,255,255,0.14)';
+    ctx.beginPath();
+    ctx.roundRect(bx, y - 4, 13, 10, 2);
+    ctx.fill();
+    if (got) {
+      ctx.fillStyle = '#7a5210';
+      ctx.fillRect(bx + 3, y - 1, 7, 2);
+      ctx.fillRect(bx + 5, y - 3, 3, 6);
+    }
+  }
+  if (carried) {
+    const pulse = 0.55 + Math.sin(t * 4) * 0.35;
+    ctx.strokeStyle = `rgba(255,215,94,${pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(86 + player.carriedPart * 18, y - 6, 17, 15, 3);
+    ctx.stroke();
+  }
+  const done = quests.parts.filter((p) => p.taken).length;
+  ctx.fillStyle = '#e8eef4';
+  ctx.font = 'bold 12px system-ui';
+  ctx.fillText(`${done}/5`, 186, y + 4);
+  y += 18;
+  // Bearing line with a subtle arrow glow.
+  if (bearing) {
+    ctx.fillStyle = '#9fe08f';
+    ctx.font = 'bold 12px system-ui';
+    ctx.fillText(bearing, 24, y + 4);
+    y += 16;
+  }
   for (const entry of state.quests.log) {
     ctx.globalAlpha = Math.max(0.3, 1 - entry.t / 20);
     ctx.fillStyle = '#b8c6d4';
@@ -239,12 +302,12 @@ function drawVictory(ctx, state, t) {
   ctx.restore();
 }
 
-// Day/night clock, top-right.
+// Day/night clock, top-right, with a mini progress bar of the day's arc.
 function drawClock(ctx, state) {
   ctx.save();
   ctx.fillStyle = 'rgba(10,20,30,0.55)';
   ctx.beginPath();
-  ctx.roundRect(state.canvas.width - 118, 12, 106, 26, 13);
+  ctx.roundRect(state.canvas.width - 118, 12, 106, 40, 13);
   ctx.fill();
   const d = state.sky.darkness();
   ctx.fillStyle = d > 0.5 ? '#cdd8ff' : '#ffdf6e';
@@ -255,5 +318,97 @@ function drawClock(ctx, state) {
   ctx.font = '12px system-ui';
   ctx.textAlign = 'left';
   ctx.fillText(state.sky.label(), state.canvas.width - 84, 30);
+  // The day's progress: a thin bar with the sun's position along it.
+  const frac = dayFraction(state);
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.fillRect(state.canvas.width - 106, 42, 90, 4);
+  const grad = ctx.createLinearGradient(state.canvas.width - 106, 0, state.canvas.width - 16, 0);
+  grad.addColorStop(0, '#ffdf6e');
+  grad.addColorStop(0.55, '#ffe9a8');
+  grad.addColorStop(1, '#8a9cd8');
+  ctx.fillStyle = grad;
+  ctx.fillRect(state.canvas.width - 106, 42, Math.max(2, 90 * frac), 4);
+  ctx.restore();
+}
+
+// The compass tape above the minimap: eight points roll as the player faces about,
+// with a fixed needle pointing at the next objective.
+function drawCompass(ctx, state) {
+  const { player, quests } = state;
+  if (!player || !quests || quests.victory) return;
+  const x0 = 12, y0 = state.canvas.height - MM.h - 60;
+  const w = MM.w + 4, mid = x0 + w / 2;
+  // Player heading from recent motion.
+  const heading = player.lastHeading ?? 0;
+  ctx.save();
+  ctx.fillStyle = 'rgba(8,16,26,0.72)';
+  ctx.beginPath();
+  ctx.roundRect(x0, y0, w, 26, 8);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(x0 + 2, y0 + 2, w - 4, 22, 6);
+  ctx.clip();
+  ctx.font = 'bold 11px system-ui';
+  ctx.textAlign = 'center';
+  const pts = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  for (let i = -4; i <= 4; i++) {
+    const a = heading + (i * Math.PI) / 8;
+    // Wrap each heading to a named point only at the cardinal steps.
+    const step = Math.round(a / (Math.PI / 4)) % 8;
+    const label = pts[((step % 8) + 8) % 8];
+    const lx = mid + i * (w / 5.2);
+    ctx.globalAlpha = 1 - Math.min(1, Math.abs(i) * 0.22);
+    ctx.fillStyle = label === 'N' ? '#ff9c6e' : '#c4d3e0';
+    ctx.fillText(label, lx, y0 + 17);
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(lx - 0.5, y0 + 20, 1, 4);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  // The objective needle: a gold caret under the tape at the bearing of the next target.
+  const next = quests.beacons.find((b) => !b.lit);
+  if (next) {
+    const part = quests.parts[next.id];
+    const tx = part.taken ? next.x : part.x;
+    const ty = part.taken ? next.y : part.y;
+    const bearing = Math.atan2(ty - player.y, tx - player.x);
+    let rel = bearing - heading;
+    rel = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, ((rel + Math.PI * 3) % (Math.PI * 2)) - Math.PI));
+    const nx = mid + rel * (w / Math.PI);
+    ctx.save();
+    ctx.fillStyle = '#ffd75e';
+    ctx.beginPath();
+    ctx.moveTo(nx, y0 - 7);
+    ctx.lineTo(nx - 5, y0 - 1);
+    ctx.lineTo(nx + 5, y0 - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// Island name banner: entering an island fades its name in big letters, then out.
+// The banner state machine lives in main.js's update (dt-driven); this only draws it,
+// so a frozen shot-mode frame renders the banner at exactly the staged alpha.
+function drawIslandBanner(ctx, state, t) {
+  if (state.bannerIsland === null || state.bannerIsland < 0) return;
+  const age = state.bannerT;
+  if (age > 4.2) return;
+  const isl = state.world.islands[state.bannerIsland];
+  const a = age < 0.4 ? age / 0.4 : age > 3.4 ? 1 - (age - 3.4) / 0.8 : 1;
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  const cx = state.canvas.width / 2;
+  const cy = state.canvas.height * 0.3;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 34px system-ui';
+  ctx.fillStyle = 'rgba(8,16,26,0.45)';
+  ctx.fillText(isl.name.toUpperCase(), cx + 2, cy + 2);
+  ctx.fillStyle = '#f4f8fc';
+  ctx.fillText(isl.name.toUpperCase(), cx, cy);
+  ctx.font = 'bold 13px system-ui';
+  ctx.fillStyle = 'rgba(244,248,252,0.8)';
+  ctx.fillText(isl.tag.toUpperCase(), cx, cy + 24);
   ctx.restore();
 }

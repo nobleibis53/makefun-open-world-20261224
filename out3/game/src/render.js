@@ -1,0 +1,397 @@
+// render.js — camera and everything drawn in the world layer: water, islands, bridges,
+// trees, landmarks, beacons, vehicles, the player, and the aerial route for the overview.
+import { WORLD, WILDLIFE, BUOYS } from './config.js';
+import { drawWreck, drawLighthouse, drawWindmill, drawVolcano, drawObservatory, drawBeacon } from './landmarks.js';
+import { drawHut, drawCamp, drawReef, drawSunkenSkiff, drawBuoy, drawGull, drawTramp, drawDolphin, drawSurfRing, drawPath } from './props.js';
+
+export class Camera {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.x = 0;
+    this.y = 0;
+    this.zoom = 1;
+    this.targetX = 0;
+    this.targetY = 0;
+    this.targetZoom = 1;
+  }
+
+  follow(px, py, dt, lerp) {
+    this.targetX = px;
+    this.targetY = py;
+    const k = Math.min(1, dt * lerp);
+    this.x += (this.targetX - this.x) * k;
+    this.y += (this.targetY - this.y) * k;
+    this.zoom += (this.targetZoom - this.zoom) * Math.min(1, dt * 3);
+  }
+
+  snap(px, py) {
+    this.x = px; this.y = py; this.zoom = this.targetZoom;
+  }
+
+  begin(ctx) {
+    ctx.save();
+    ctx.translate(this.canvas.width / 2, this.canvas.height / 2);
+    ctx.scale(this.zoom, this.zoom);
+    ctx.translate(-this.x, -this.y);
+  }
+
+  end(ctx) {
+    ctx.restore();
+  }
+}
+
+export function drawWorld(ctx, state, t) {
+  const { world, camera } = state;
+  // Open water with depth shading
+  ctx.fillStyle = WORLD.waterColor;
+  ctx.fillRect(camera.x - 2200, camera.y - 2200, 4400, 4400);
+
+  // Animated wave flecks (deterministic positions from world seed stream)
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.lineWidth = 2;
+  const viewW = state.canvas.width / camera.zoom;
+  const viewH = state.canvas.height / camera.zoom;
+  const x0 = camera.x - viewW / 2 - 60, y0 = camera.y - viewH / 2 - 60;
+  const x1 = camera.x + viewW / 2 + 60, y1 = camera.y + viewH / 2 + 60;
+  for (let i = 0; i < WORLD.waveCount; i++) {
+    const wx = (i * 419.7) % WORLD.width;
+    const wy = (i * 733.1) % WORLD.height;
+    if (wx < x0 || wx > x1 || wy < y0 || wy > y1) continue;
+    const ph = Math.sin(t * 1.4 + i * 1.7);
+    ctx.globalAlpha = 0.10 + 0.08 * ph;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 9 + ph * 3, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Islands: shallow rim then grass cap, both from the same bump ring so coasts match.
+  for (const isl of world.islands) {
+    // The shelving shallows under every coast: a wide translucent band beyond the sand.
+    ctx.fillStyle = 'rgba(140,205,220,0.30)';
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      const r = Math.max(8, world.islandRadiusAt(isl, a) + 42);
+      const x = isl.x + Math.cos(a) * r;
+      const y = isl.y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    drawIslandShape(ctx, world, isl, 26, isl.palette.sand);
+    drawIslandShape(ctx, world, isl, 4, isl.palette.grass);
+    // Center tint for volcanic
+    if (isl.biome === 'volcanic') {
+      ctx.fillStyle = isl.palette.dark;
+      ctx.beginPath();
+      ctx.arc(isl.x, isl.y, isl.r * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Grass speckle: short deterministic dashes so meadows are not flat color.
+    ctx.strokeStyle = isl.palette.dark;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 2;
+    for (let g = 0; g < 26; g++) {
+      const ga = ((g * 97 + isl.id * 31) % 48) / 48 * Math.PI * 2;
+      const gr = world.islandRadiusAt(isl, ga) * (0.3 + ((g * 53) % 40) / 100);
+      const gx = isl.x + Math.cos(ga) * gr;
+      const gy = isl.y + Math.sin(ga) * gr;
+      ctx.beginPath();
+      ctx.moveTo(gx - 4, gy);
+      ctx.lineTo(gx + 4, gy - 3);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Dirt footpaths: from each dock to its beacon, so every island reads as lived-in.
+  for (let i = 0; i < world.islands.length; i++) {
+    const dock = world.docks[i];
+    const beacon = state.quests.beacons[i];
+    const a = { x: dock.x - Math.cos(dock.ang) * 26, y: dock.y - Math.sin(dock.ang) * 26 };
+    drawPath(ctx, a.x, a.y, beacon.x, beacon.y);
+  }
+
+  // Bridges
+  ctx.strokeStyle = '#a58a5e';
+  for (const br of state.bridgesForDraw()) {
+    ctx.lineWidth = br.width;
+    ctx.beginPath();
+    ctx.moveTo(br.ax, br.ay);
+    ctx.lineTo(br.bx, br.by);
+    ctx.stroke();
+    // Plank lines
+    ctx.strokeStyle = 'rgba(60,45,25,0.4)';
+    ctx.lineWidth = 2;
+    const n = Math.floor(br.len / 18);
+    for (let i = 1; i < n; i++) {
+      const k = i / n;
+      const px = br.ax + (br.bx - br.ax) * k;
+      const py = br.ay + (br.by - br.ay) * k;
+      ctx.beginPath();
+      ctx.moveTo(px - br.nx * br.width / 2, py - br.ny * br.width / 2);
+      ctx.lineTo(px + br.nx * br.width / 2, py + br.ny * br.width / 2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#a58a5e';
+  }
+
+  // Trees & rocks, painter-ordered with entities below.
+  const drawables = [];
+  for (const isl of world.islands) {
+    for (const tr of isl.trees) drawables.push({ y: tr.y, fn: () => drawTree(ctx, tr, t) });
+    for (const rk of isl.rocks) drawables.push({ y: rk.y, fn: () => drawRock(ctx, rk) });
+    for (const hut of isl.huts) drawables.push({ y: hut.y, fn: () => drawHut(ctx, hut, t) });
+    if (isl.camp) drawables.push({ y: isl.camp.y, fn: () => drawCamp(ctx, isl.camp, t) });
+    for (const reef of isl.reefs) drawables.push({ y: reef.y, fn: () => drawReef(ctx, reef, t) });
+    if (isl.skiff) drawables.push({ y: isl.skiff.y, fn: () => drawSunkenSkiff(ctx, isl.skiff, t) });
+  }
+  // Landmarks & beacons & quest parts
+  for (const lm of state.landmarkList()) {
+    drawables.push({ y: lm.y, fn: lm.draw });
+  }
+  for (const b of state.quests.beacons) drawables.push({ y: b.y, fn: () => drawBeacon(ctx, b, t) });
+  for (const p of state.quests.parts) {
+    if (p.taken) continue;
+    drawables.push({ y: p.y, fn: () => drawPart(ctx, p, t) });
+  }
+  drawables.push({ y: state.ostrich.y, fn: () => drawOstrich(ctx, state.ostrich, t) });
+  drawables.push({ y: state.boat.y, fn: () => drawBoat(ctx, state.boat, t) });
+  if (!state.player.onBoat) drawables.push({ y: state.player.y, fn: () => drawPlayer(ctx, state.player, t) });
+
+  // The living channel: buoys, the tramp steamer, dolphins, all on fixed beats.
+  for (const buoy of BUOYS) drawables.push({ y: buoy.y, fn: () => drawBuoy(ctx, buoy, t) });
+  drawables.push({ y: WILDLIFE.tramp.y, fn: () => drawTramp(ctx, WILDLIFE.tramp, t) });
+  for (const dol of WILDLIFE.dolphins) drawables.push({ y: dol.y, fn: () => drawDolphin(ctx, dol, t) });
+  // Gulls above it all, each on its wheeling orbit.
+  for (const gull of world.gulls) {
+    const g = world.gullAt(gull, t);
+    drawables.push({ y: g.y + 2000, fn: () => drawGull(ctx, g, t) }); // sky layer: sorted above ground
+  }
+
+  drawables.sort((a, b) => a.y - b.y);
+  for (const d of drawables) d.fn();
+
+  // Surf collars break against every coast, drawn over the props for a wet edge.
+  for (const isl of world.islands) drawSurfRing(ctx, world, isl, t);
+
+  // Beacon name tags when the camera is zoomed out (the aerial photo labels the route).
+  if (camera.zoom < 0.5) {
+    ctx.save();
+    ctx.font = 'bold 13px system-ui';
+    ctx.textAlign = 'center';
+    for (const b of state.quests.beacons) {
+      ctx.fillStyle = 'rgba(10,20,30,0.6)';
+      const w = ctx.measureText(b.name).width + 12;
+      ctx.beginPath();
+      ctx.roundRect(b.x - w / 2, b.y - 92, w, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = b.lit ? b.color : '#e8eef4';
+      ctx.fillText(b.name, b.x, b.y - 78);
+    }
+    ctx.restore();
+  }
+}
+
+function drawIslandShape(ctx, world, isl, inset, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    const r = Math.max(8, world.islandRadiusAt(isl, a) - inset);
+    const x = isl.x + Math.cos(a) * r;
+    const y = isl.y + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawTree(ctx, tr, t) {
+  const sway = Math.sin(t * 1.3 + tr.x * 0.05) * 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(tr.x + 3, tr.y + 4, 9 * tr.s, 4 * tr.s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#6b4f2e';
+  ctx.fillRect(tr.x - 2, tr.y - 14 * tr.s, 4, 14 * tr.s);
+  ctx.fillStyle = tr.kind === 'volcanic' ? '#6f5a3a' : tr.kind === 'alpine' ? '#3f7a5c' : '#3e6b2e';
+  ctx.beginPath();
+  ctx.moveTo(tr.x + sway, tr.y - 34 * tr.s);
+  ctx.lineTo(tr.x - 12 * tr.s, tr.y - 10 * tr.s);
+  ctx.lineTo(tr.x + 12 * tr.s, tr.y - 10 * tr.s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.beginPath();
+  ctx.moveTo(tr.x + sway, tr.y - 34 * tr.s);
+  ctx.lineTo(tr.x - 12 * tr.s, tr.y - 10 * tr.s);
+  ctx.lineTo(tr.x + sway, tr.y - 10 * tr.s);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawRock(ctx, rk) {
+  ctx.fillStyle = '#8d8d7e';
+  ctx.beginPath();
+  ctx.ellipse(rk.x, rk.y, 9 * rk.s, 6 * rk.s, rk.x % 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.beginPath();
+  ctx.ellipse(rk.x - 2, rk.y - 2, 5 * rk.s, 3 * rk.s, rk.x % 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function drawPart(ctx, p, t) {
+  const bob = Math.sin(t * 2.5 + p.bob) * 4;
+  ctx.fillStyle = 'rgba(255,220,110,0.28)';
+  ctx.beginPath();
+  ctx.arc(p.x, p.y + bob - 6, 16 + Math.sin(t * 3) * 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffd75e';
+  ctx.fillRect(p.x - 7, p.y + bob - 12, 14, 9);
+  ctx.fillStyle = '#b9873a';
+  ctx.fillRect(p.x - 4, p.y + bob - 3, 8, 5);
+}
+
+export function drawBoat(ctx, boat, t) {
+  ctx.save();
+  ctx.translate(boat.x, boat.y);
+  ctx.rotate(boat.ang);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.beginPath();
+  ctx.ellipse(0, 5, 24, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#9c6b3f';
+  ctx.beginPath();
+  ctx.moveTo(26, 0);
+  ctx.quadraticCurveTo(8, -12, -22, -9);
+  ctx.quadraticCurveTo(-26, 0, -22, 9);
+  ctx.quadraticCurveTo(8, 12, 26, 0);
+  ctx.fill();
+  ctx.fillStyle = '#7a5230';
+  ctx.fillRect(-6, -3, 12, 6);
+  // Tiny sail mast
+  ctx.strokeStyle = '#5c4024';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-2, -2);
+  ctx.lineTo(-2, -18);
+  ctx.stroke();
+  ctx.fillStyle = '#e8e2d0';
+  ctx.beginPath();
+  ctx.moveTo(-2, -18);
+  ctx.lineTo(10, -8);
+  ctx.lineTo(-2, -8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawOstrich(ctx, o, t) {
+  ctx.save();
+  ctx.translate(o.x, o.y);
+  const bob = o.manned ? Math.abs(Math.sin(o.peck)) * 3 : Math.sin(t * 1.5) * 1.5;
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 14, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Legs
+  ctx.strokeStyle = '#b98a4a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-4, 0); ctx.lineTo(-6, 10);
+  ctx.moveTo(5, 0); ctx.lineTo(7, 10);
+  ctx.stroke();
+  // Body
+  ctx.fillStyle = '#e8e4dc';
+  ctx.beginPath();
+  ctx.ellipse(0, -12 - bob, 14, 11, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  // Neck & head
+  ctx.fillStyle = '#f0ece4';
+  ctx.beginPath();
+  ctx.moveTo(10, -18 - bob);
+  ctx.quadraticCurveTo(18, -30 - bob, 16, -38 - bob);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#f0ece4';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(16, -40 - bob, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#4a3d2e';
+  ctx.fillRect(18, -43 - bob, 6, 3); // beak
+  ctx.restore();
+}
+
+export function drawPlayer(ctx, p, t) {
+  const hop = p.hopHeight();
+  const bob = p.swimming ? Math.sin(t * 6) * 2 : Math.abs(Math.sin(p.anim)) * 2;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(0, p.swimming ? 2 : 5, 8, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.translate(0, -hop);
+  if (p.swimming) {
+    // Just the cap and ripple when swimming
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10 + Math.sin(t * 5) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(0, -4, 6, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Body
+    ctx.fillStyle = '#3f6fb5';
+    ctx.beginPath();
+    ctx.roundRect(-6, -16 + bob, 12, 14, 5);
+    ctx.fill();
+    // Head with cap
+    ctx.fillStyle = '#f2d3ad';
+    ctx.beginPath();
+    ctx.arc(0, -20 + bob, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(0, -22 + bob, 7, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-7, -23 + bob, 14, 3);
+    // Toolbox when carrying a part
+    if (p.carriedPart !== null) {
+      ctx.fillStyle = '#ffd75e';
+      ctx.fillRect(8, -10 + bob, 9, 7);
+    }
+    // Legs animate with gait
+    ctx.strokeStyle = '#2c3a55';
+    ctx.lineWidth = 3;
+    const swing = Math.sin(p.anim) * 4;
+    ctx.beginPath();
+    ctx.moveTo(-3, -3 + bob); ctx.lineTo(-3 + swing, 4);
+    ctx.moveTo(3, -3 + bob); ctx.lineTo(3 - swing, 4);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// The dashed rescue route drawn over the world in aerial view (?shot=overview).
+export function drawRoute(ctx, quests) {
+  const lit = quests.beacons.filter((b) => b.lit).length;
+  ctx.save();
+  ctx.setLineDash([14, 10]);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.beginPath();
+  quests.beacons.forEach((b, i) => {
+    if (i === 0) ctx.moveTo(b.x, b.y);
+    else ctx.lineTo(b.x, b.y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}

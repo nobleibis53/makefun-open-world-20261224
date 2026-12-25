@@ -35,6 +35,7 @@ const audio = new Audio();
 const state = {
   canvas, ctx, world, player, boat, ostrich, quests, particles, sky, camera,
   toasts: [], promptText: '', overviewRoute: false, frozenT: null,
+  bannerIsland: null, bannerT: -10,
 };
 
 // Deterministic landmark draw list for the painter's algorithm.
@@ -168,6 +169,14 @@ function update(dt) {
     for (const toast of state.toasts) toast.age += dt;
     state.toasts = state.toasts.filter((toast) => toast.age < toast.life);
   }
+
+  // Island banner: reset when the player crosses onto a new island, age with dt.
+  const onIsland = world.islandAt(player.x, player.y);
+  if (onIsland !== state.bannerIsland) {
+    state.bannerIsland = onIsland;
+    state.bannerT = onIsland >= 0 ? 0 : -10;
+  }
+  if (state.bannerT < 6) state.bannerT += dt;
 
   // Camera: follow the actor in play, or the aerial frame in shot mode.
   const actor = player.onBoat ? boat : player;
