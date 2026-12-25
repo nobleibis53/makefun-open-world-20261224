@@ -8,9 +8,9 @@ const outDir = process.argv[3] ?? 'shots';
 mkdirSync(outDir, { recursive: true });
 
 const shots = [
-  ['overview', '1-aerial-archipelago'],
-  ['task', '2-salvage-wreck'],
-  ['boat', '3-skiff-crossing'],
+  ['crossing', '1-golden-crossing'],
+  ['overview', '2-aerial-archipelago'],
+  ['task', '3-salvage-wreck'],
   ['progress', '4-beacons-progress'],
 ];
 

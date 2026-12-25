@@ -69,6 +69,8 @@ export class World {
       isl.camp = null;
       isl.reefs = [];
       isl.skiff = null;
+      isl.keeper = null;
+      isl.crate = null;
       // Two dock huts flanking the shore near the landing side.
       const dockAng = Math.atan2(1500 - isl.y, 2000 - isl.x);
       for (let h = 0; h < 2; h++) {
@@ -95,6 +97,21 @@ export class World {
       const sa = rng() * Math.PI * 2;
       const sr = this.islandRadiusAt(isl, sa) + 38 + rng() * 30;
       isl.skiff = { x: isl.x + Math.cos(sa) * sr, y: isl.y + Math.sin(sa) * sr, ang: rng() * Math.PI * 2 };
+      // A salvage crate bobbing off the dock: flotsam the old shipping lanes left behind.
+      const dock = this.dockFor(isl.id);
+      const cd = 52 + rng() * 38;
+      isl.crate = {
+        x: dock.x + Math.cos(dock.ang) * cd,
+        y: dock.y + Math.sin(dock.ang) * cd,
+        phase: rng() * Math.PI * 2,
+      };
+      // The lighthouse keeper waits on Lantern Isle's dock path, lantern raised at dusk.
+      if (isl.landmark === 'lighthouse') {
+        const beaconY = isl.y + isl.r * 0.55;
+        const kx = dock.x + (isl.x - dock.x) * 0.38 + 12;
+        const ky = dock.y + (beaconY - dock.y) * 0.38;
+        if (this.isLand(kx, ky)) isl.keeper = { x: kx, y: ky };
+      }
     }
   }
 

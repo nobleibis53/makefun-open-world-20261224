@@ -35,7 +35,7 @@ const audio = new Audio();
 const state = {
   canvas, ctx, world, player, boat, ostrich, quests, particles, sky, camera,
   toasts: [], promptText: '', overviewRoute: false, frozenT: null,
-  bannerIsland: null, bannerT: -10,
+  bannerIsland: null, bannerT: -10, lastIsland: null,
 };
 
 // Deterministic landmark draw list for the painter's algorithm.
@@ -170,11 +170,16 @@ function update(dt) {
     state.toasts = state.toasts.filter((toast) => toast.age < toast.life);
   }
 
-  // Island banner: reset when the player crosses onto a new island, age with dt.
+  // Island banner: shown when the player lands on a new island, aged with dt.
+  // Water crossings (-1) never reset a staged or current banner, so the title card
+  // can also be staged for press photos taken mid-strait.
   const onIsland = world.islandAt(player.x, player.y);
-  if (onIsland !== state.bannerIsland) {
-    state.bannerIsland = onIsland;
-    state.bannerT = onIsland >= 0 ? 0 : -10;
+  if (onIsland >= 0 && onIsland !== state.lastIsland) {
+    if (state.bannerIsland !== onIsland) {
+      state.bannerIsland = onIsland;
+      state.bannerT = 0;
+    }
+    state.lastIsland = onIsland;
   }
   if (state.bannerT < 6) state.bannerT += dt;
 
@@ -221,6 +226,10 @@ function draw() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
+  // Golden hour on screen: the low sun bleeding into the corner and its warm path
+  // laid across the water toward the far side of the frame.
+  drawGoldenHour(ctx, sky, canvas, tDraw);
+
   // HUD layer
   drawHud(ctx, state, tDraw);
 
@@ -240,3 +249,55 @@ function draw() {
 }
 
 requestAnimationFrame(frame);
+
+// The golden-hour light show, in screen space so every camera framing gets it:
+// a corner glow where the sun sits low, and the sun's glitter path fanned out
+// across the water with sparkle dashes flickering along it.
+function drawGoldenHour(ctx, sky, canvas, t) {
+  const g = sky.golden();
+  if (g <= 0.05) return;
+  const sun = sky.sunPos(canvas.width, canvas.height);
+  // Light effects blend with 'screen' so warm light stacks over the cold sea instead
+  // of muddying it: the corner glow first, then the glitter path and its sparkles.
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  const glow = ctx.createRadialGradient(sun.x, sun.y, 8, sun.x, sun.y, 620);
+  glow.addColorStop(0, `rgba(255,176,90,${(0.65 * g).toFixed(3)})`);
+  glow.addColorStop(1, 'rgba(255,176,90,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // The glitter path: from the sun toward and past the frame's center, widening
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  const ang = Math.atan2(cy - sun.y, cx - sun.x);
+  const len = 820;
+  ctx.translate(sun.x, sun.y);
+  ctx.rotate(ang);
+  const path = ctx.createLinearGradient(0, 0, len, 0);
+  path.addColorStop(0, `rgba(255,190,96,${(0.65 * g).toFixed(3)})`);
+  path.addColorStop(0.55, `rgba(255,180,92,${(0.3 * g).toFixed(3)})`);
+  path.addColorStop(1, 'rgba(255,180,92,0)');
+  ctx.fillStyle = path;
+  ctx.beginPath();
+  ctx.moveTo(0, -24);
+  ctx.lineTo(len, -175);
+  ctx.lineTo(len, 175);
+  ctx.lineTo(0, 24);
+  ctx.closePath();
+  ctx.fill();
+  // Sparkle dashes scattered down the path, each flickering on its own beat
+  ctx.strokeStyle = `rgba(255,238,180,${(0.9 * g).toFixed(3)})`;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 26; i++) {
+    const d = 55 + ((i * 137) % 700);
+    const spread = 20 + (d / len) * 140;
+    const sy = (((i * 89) % 199) / 99 - 1) * spread;
+    const flick = 0.3 + 0.7 * Math.abs(Math.sin(t * 1.7 + i * 1.31));
+    ctx.globalAlpha = 0.6 * flick;
+    ctx.beginPath();
+    ctx.moveTo(d - 6, sy);
+    ctx.lineTo(d + 6, sy);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}

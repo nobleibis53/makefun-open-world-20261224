@@ -55,16 +55,25 @@ export function drawLighthouse(ctx, x, y, t) {
   ctx.save();
   ctx.translate(0, -71);
   ctx.rotate(sweep * 0.9);
-  const grad = ctx.createLinearGradient(0, 0, 120, 0);
-  grad.addColorStop(0, 'rgba(255,235,150,0.75)');
+  const grad = ctx.createLinearGradient(0, 0, 200, 0);
+  grad.addColorStop(0, 'rgba(255,235,150,0.85)');
   grad.addColorStop(1, 'rgba(255,235,150,0)');
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(130, -14);
-  ctx.lineTo(130, 14);
+  ctx.lineTo(200, -18);
+  ctx.lineTo(200, 18);
   ctx.closePath();
   ctx.fill();
+  // A wider faint halo cone around the beam
+  ctx.globalAlpha = 0.35;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(200, -34);
+  ctx.lineTo(200, 34);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.restore();
   ctx.fillStyle = '#ffdf6e';
   ctx.beginPath();
@@ -113,7 +122,8 @@ export function drawWindmill(ctx, x, y, t) {
 export function drawVolcano(ctx, x, y, t) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = '#5f4638';
+  // Warm rim light up the sunward flank so the cone reads against the water
+  ctx.fillStyle = '#6d5142';
   ctx.beginPath();
   ctx.moveTo(-64, 6);
   ctx.lineTo(-16, -54);
@@ -121,7 +131,14 @@ export function drawVolcano(ctx, x, y, t) {
   ctx.lineTo(64, 6);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#3c2c24';
+  ctx.fillStyle = 'rgba(255,170,90,0.20)';
+  ctx.beginPath();
+  ctx.moveTo(16, -54);
+  ctx.lineTo(64, 6);
+  ctx.lineTo(26, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#43322a';
   ctx.beginPath();
   ctx.moveTo(-16, -54);
   ctx.lineTo(16, -54);
@@ -129,11 +146,22 @@ export function drawVolcano(ctx, x, y, t) {
   ctx.lineTo(-8, -44);
   ctx.closePath();
   ctx.fill();
-  // Lava glow in the crater
+  // Lava glow in the crater, breathing, with a hot core
   const pulse = 0.6 + Math.sin(t * 2.2) * 0.25;
-  ctx.fillStyle = `rgba(255,110,50,${pulse})`;
+  const halo = ctx.createRadialGradient(0, -49, 2, 0, -49, 26);
+  halo.addColorStop(0, `rgba(255,120,50,${(0.5 * pulse).toFixed(2)})`);
+  halo.addColorStop(1, 'rgba(255,120,50,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, -49, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(255,110,50,${pulse.toFixed(2)})`;
   ctx.beginPath();
   ctx.ellipse(0, -49, 12, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(255,205,90,${(0.85 * pulse).toFixed(2)})`;
+  ctx.beginPath();
+  ctx.ellipse(0, -49, 6, 2.4, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }

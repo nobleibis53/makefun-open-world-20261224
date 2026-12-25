@@ -35,7 +35,7 @@ export const ISLANDS = [
     id: 3, name: 'Ember Rise', biome: 'volcanic', tag: 'the crater still breathes',
     x: 3300, y: 900, r: 300, bumps: 11,
     landmark: 'volcano',
-    palette: { sand: '#cf9d74', grass: '#8a6a4e', dark: '#5f4632', rock: '#5b4a42' },
+    palette: { sand: '#d8a878', grass: '#9c7a52', dark: '#71503a', rock: '#6d5a50' },
   },
   {
     id: 4, name: 'Starwatch Point', biome: 'alpine', tag: 'the telescope remembers',
@@ -98,11 +98,11 @@ export const WILDLIFE = {
   gulls: 12,            // wheeling around whichever island is nearest their orbit anchor
   gullHeight: 46,       // pixels above the ground they shadow
   dolphins: [
-    { x: 1700, y: 1150, dir: 1, period: 6.5, phase: 2.56 },  // leaps in the boat photo
+    { x: 1830, y: 1560, dir: 1, period: 6.5, phase: 2.23, s: 2.6 }, // steep mid-leap in the skiff's wake, cover photo
     { x: 2250, y: 1150, dir: -1, period: 7.8, phase: 3.98 },  // mid-leap in the aerial
     { x: 1600, y: 1900, dir: 1, period: 8.6, phase: 7.73 },   // south lane, aerial visible
   ],
-  tramp: { x: 2450, y: 1050, ang: 0.55, s: 2.2 }, // steaming across the strait, in the boat photo
+  tramp: { x: 2560, y: 1260, ang: 0.55, s: 2.2 }, // steaming across the strait astern of the skiff, upper-right of the cover
 };
 
 // Channel buoys marking the crossing lanes between islands (phase staggers their lamps).
@@ -115,6 +115,14 @@ export const BUOYS = [
   { x: 820, y: 1120, phase: 5.5 },
   { x: 1900, y: 700, phase: 0.7 },
   { x: 3320, y: 2560, phase: 1.9 },
+];
+
+// Fish schools: dark shapes drifting along their lanes, each school on its own beat.
+// Anchors sit on open water between the islands so the shadows never cross land.
+export const SCHOOLS = [
+  { x: 1750, y: 1750, ang: 0.5, n: 9, span: 90, period: 12, phase: 2.0 },
+  { x: 2450, y: 1600, ang: -0.9, n: 11, span: 110, period: 14, phase: 5.5 },
+  { x: 1450, y: 1000, ang: 2.7, n: 8, span: 80, period: 16, phase: 8.0 },
 ];
 
 export const SEED = 20261224; // fixed world seed: every run is identical

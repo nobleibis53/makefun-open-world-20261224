@@ -311,16 +311,18 @@ export function drawTramp(ctx, tramp, t) {
 }
 
 // A leaping dolphin: drawn mid-arc with a splash of droplets at entry and exit.
+// s scales the whole animal so the cover's lead dolphin reads at a glance.
 export function drawDolphin(ctx, dol, t) {
   const k = ((t + dol.phase) % dol.period) / dol.period; // 0..1 through the jump
   if (k > 0.42) return; // underwater most of the cycle
   const jump = Math.sin((k / 0.42) * Math.PI); // 0..1..0 above the water
+  const s = dol.s ?? 1;
   ctx.save();
-  ctx.translate(dol.x + dol.dir * k * 60, dol.y - jump * 26);
-  ctx.scale(dol.dir, 1);
+  ctx.translate(dol.x + dol.dir * k * 60 * s, dol.y - jump * 26 * s);
+  ctx.scale(dol.dir * s, s);
   ctx.rotate((k / 0.42) * Math.PI * 0.85 - Math.PI * 0.42);
   // Body
-  ctx.fillStyle = '#5f7f96';
+  ctx.fillStyle = '#8fb3cc';
   ctx.beginPath();
   ctx.moveTo(16, 0);
   ctx.quadraticCurveTo(4, -6, -10, -2);
@@ -328,14 +330,14 @@ export function drawDolphin(ctx, dol, t) {
   ctx.quadraticCurveTo(0, 5, 16, 0);
   ctx.fill();
   // Belly tint
-  ctx.fillStyle = 'rgba(230,235,240,0.8)';
+  ctx.fillStyle = 'rgba(240,244,248,0.85)';
   ctx.beginPath();
   ctx.moveTo(14, 1);
   ctx.quadraticCurveTo(2, 4, -8, 2);
   ctx.quadraticCurveTo(2, 5, 14, 3);
   ctx.fill();
   // Dorsal + flipper
-  ctx.fillStyle = '#4a6578';
+  ctx.fillStyle = '#5a7a90';
   ctx.beginPath();
   ctx.moveTo(0, -4);
   ctx.lineTo(-4, -12);
@@ -395,5 +397,119 @@ export function drawPath(ctx, ax, ay, bx, by) {
   ctx.lineTo(bx, by);
   ctx.stroke();
   ctx.setLineDash([]);
+  ctx.restore();
+}
+
+// A floating salvage crate: bobbing box with rope straps and a ripple ring,
+// the flotsam a passing rescue might snag for spare parts.
+export function drawCrate(ctx, crate, t) {
+  ctx.save();
+  ctx.translate(crate.x, crate.y + Math.sin(t * 1.4 + crate.phase) * 2);
+  ctx.rotate(Math.sin(t * 0.8 + crate.phase) * 0.12);
+  // Ripple ring
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 16, 6, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // Box
+  ctx.fillStyle = '#a5814e';
+  ctx.fillRect(-7, -8, 14, 11);
+  ctx.fillStyle = 'rgba(70,50,25,0.55)';
+  ctx.fillRect(-7, -3.5, 14, 2);
+  ctx.strokeStyle = '#d8c9a0';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-7, -8); ctx.lineTo(7, 3);
+  ctx.moveTo(7, -8); ctx.lineTo(-7, 3);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// The lighthouse keeper: a small figure waiting on the dock path, one arm raised in a
+// wave, the other holding up a lantern whose glow grows as the light drains from the sky.
+export function drawKeeper(ctx, k, t, darkness) {
+  ctx.save();
+  ctx.translate(k.x, k.y);
+  ctx.scale(k.s ?? 1, k.s ?? 1);
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 8, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Waving arm (behind the body)
+  const wave = Math.sin(t * 2.4) * 0.5;
+  ctx.strokeStyle = '#7a3c30';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-4, -13);
+  ctx.lineTo(-10 - Math.abs(wave) * 3, -22 - wave * 4);
+  ctx.stroke();
+  // Body in a red keeper's coat
+  ctx.fillStyle = '#a8433a';
+  ctx.beginPath();
+  ctx.roundRect(-6, -16, 12, 14, 5);
+  ctx.fill();
+  ctx.fillStyle = '#7a3c30';
+  ctx.fillRect(-6, -6, 12, 3);
+  // Head + cap
+  ctx.fillStyle = '#f2d3ad';
+  ctx.beginPath();
+  ctx.arc(0, -20, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2c3a55';
+  ctx.beginPath();
+  ctx.arc(0, -21.5, 6, Math.PI, 0);
+  ctx.fill();
+  ctx.fillRect(-6, -22.5, 12, 3);
+  // Lantern arm + lantern, glowing brighter as dusk settles
+  ctx.strokeStyle = '#7a3c30';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(5, -13);
+  ctx.lineTo(10, -19);
+  ctx.stroke();
+  const lit = 0.35 + darkness * 0.6;
+  const glow = ctx.createRadialGradient(10, -23, 1, 10, -23, 16);
+  glow.addColorStop(0, `rgba(255,205,110,${(lit * 0.85).toFixed(2)})`);
+  glow.addColorStop(1, 'rgba(255,205,110,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(10, -23, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffe9a8';
+  ctx.fillRect(8, -26, 5, 7);
+  ctx.strokeStyle = '#5c4024';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(8, -26, 5, 7);
+  ctx.restore();
+}
+
+// A fish school: dark shadows drifting along a lane, each fish a little teardrop
+// with a winking tail — the sea's pulse, visible from any deck.
+export function drawFishSchool(ctx, school, t) {
+  const sway = Math.sin((t + school.phase) / school.period * Math.PI * 2);
+  const cx = school.x + Math.cos(school.ang) * sway * school.span;
+  const cy = school.y + Math.sin(school.ang) * sway * school.span;
+  ctx.save();
+  for (let i = 0; i < school.n; i++) {
+    // Deterministic wedge formation: fish fan out behind a lead, tighter when mid-lane.
+    const fx = cx - (i % 4) * 11 + Math.sin(i * 2.3) * 5;
+    const fy = cy + Math.floor(i / 4) * 9 - 4 + Math.cos(i * 1.7) * 3;
+    const wig = Math.sin(t * 6 + i * 1.9);
+    ctx.globalAlpha = 0.22 + (i % 3) * 0.03;
+    ctx.fillStyle = '#12303f';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy, 4.5, 2.2, school.ang + wig * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(fx - 4, fy);
+    ctx.lineTo(fx - 7, fy - 2 + wig);
+    ctx.lineTo(fx - 7, fy + 2 - wig);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   ctx.restore();
 }

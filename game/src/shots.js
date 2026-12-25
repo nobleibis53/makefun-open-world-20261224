@@ -57,22 +57,26 @@ export function stageShot(state, t) {
       });
     }
     state.world.explore(state.player.x, state.player.y);
-    state.quests.pushLog('Found radio part #1 at Crash Cove');
+    state.quests.pushLog('Radio part #1 spotted at the wreck');
     state.quests.pushLog('Woke up on the beach. Radio is dead.');
     state.bannerIsland = 0;   // "CRASH COVE" banner held mid-fade
     state.bannerT = 1.2;
     state.camera.snap(state.player.x, state.player.y);
-  } else if (shot === 'boat') {
-    // Mid-strait open water toward Wreckwind Shoal, wake foam trailing, lighthouse behind,
-    // a channel buoy ticking past and dolphins on the crossing lanes.
-    state.quests.beacons[0].lit = true;
+  } else if (shot === 'crossing') {
+    // The cover: a golden-hour run home. The skiff beats across the strait toward
+    // Lantern Isle, dolphin leaping off the bow, the tramp steamer crossing astern,
+    // the keeper waiting on the dock path, the signal web closing overhead.
+    state.sky.t = 172.4; // sun low and warm: Dusk on the clock, golden() at full strength
+    state.quests.beacons[0].lit = true;   // Crash Cove's beacon already answers
+    state.quests.parts[1].taken = true;  // carrying Lantern Isle's radio part home
+    state.player.carriedPart = 1;
     const boat = state.boat;
-    boat.x = 2200; boat.y = 1300; boat.ang = 0.55;
-    boat.vx = Math.cos(boat.ang) * 220; boat.vy = Math.sin(boat.ang) * 220;
+    boat.x = 2010; boat.y = 1560; boat.ang = 3.16;
+    boat.vx = Math.cos(boat.ang) * 320; boat.vy = Math.sin(boat.ang) * 320;
     boat.manned = true;
     state.player.onBoat = true;
     state.player.x = boat.x; state.player.y = boat.y;
-    state.player.lastHeading = 0.55;
+    state.player.lastHeading = 3.16;
     for (let i = 0; i < 26; i++) {
       const back = 20 + rng() * 70;
       state.particles.push({
@@ -81,15 +85,18 @@ export function stageShot(state, t) {
         vx: 0, vy: 6, life: 1.2, age: rng() * 0.9, kind: 'foam',
       });
     }
-    for (let i = 0; i < 60; i++) {
-      state.world.explore(700 + rng() * 900, 1300 + rng() * 1000);
+    for (let i = 0; i < 90; i++) {
+      const x = 1200 + rng() * 1500, y = 1050 + rng() * 1200;
+      state.world.explore(x, y);
     }
-    state.bannerIsland = -1; // open water: no banner
-    state.bannerT = -10;
+    state.bannerIsland = 1;   // "LANTERN ISLE" banner mid-fade, the keeper visible on its path
+    state.bannerT = 1.2;
+    state.camera.targetZoom = 1.0;
     state.camera.snap(boat.x, boat.y);
   } else if (shot === 'progress') {
-    // Three beacons burning, ostrich nearby, minimap chart half-drawn, salvage tally
-    // ticking, compass needle hunting the next target.
+    // Three beacons burning at dusk, ostrich nearby, minimap chart half-drawn, salvage
+    // tally ticking, compass needle hunting the next target — the celebration shot.
+    state.sky.t = 172.4; // same golden hour as the cover, warm light on the lit beacons
     state.quests.beacons[0].lit = true;
     state.quests.beacons[1].lit = true;
     state.quests.beacons[2].lit = true;

@@ -129,7 +129,9 @@ function drawQuestLog(ctx, state, t) {
   ctx.font = '12px system-ui';
   const allLines = bearing ? [...lines, bearing] : lines;
   const w = Math.max(...allLines.map((l) => ctx.measureText(l).width)) + 28;
-  const h = 52 + state.quests.log.length * 15;
+  // Height counts every row the panel actually draws: objective, the salvage tally,
+  // the bearing line, then the log entries.
+  const h = 58 + 18 + (bearing ? 16 : 0) + state.quests.log.length * 15;
   ctx.fillStyle = 'rgba(10,20,30,0.62)';
   ctx.beginPath();
   ctx.roundRect(12, 12, Math.max(w, 250), h, 10);
@@ -403,12 +405,17 @@ function drawIslandBanner(ctx, state, t) {
   const cy = state.canvas.height * 0.3;
   ctx.textAlign = 'center';
   ctx.font = 'bold 34px system-ui';
-  ctx.fillStyle = 'rgba(8,16,26,0.45)';
-  ctx.fillText(isl.name.toUpperCase(), cx + 2, cy + 2);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(8,16,26,0.65)';
+  ctx.lineWidth = 6;
+  ctx.strokeText(isl.name.toUpperCase(), cx, cy);
   ctx.fillStyle = '#f4f8fc';
   ctx.fillText(isl.name.toUpperCase(), cx, cy);
   ctx.font = 'bold 13px system-ui';
-  ctx.fillStyle = 'rgba(244,248,252,0.8)';
+  ctx.strokeStyle = 'rgba(8,16,26,0.6)';
+  ctx.lineWidth = 4;
+  ctx.strokeText(isl.tag.toUpperCase(), cx, cy + 24);
+  ctx.fillStyle = 'rgba(244,248,252,0.92)';
   ctx.fillText(isl.tag.toUpperCase(), cx, cy + 24);
   ctx.restore();
 }

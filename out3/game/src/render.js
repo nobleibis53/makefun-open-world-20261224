@@ -1,8 +1,8 @@
 // render.js — camera and everything drawn in the world layer: water, islands, bridges,
 // trees, landmarks, beacons, vehicles, the player, and the aerial route for the overview.
-import { WORLD, WILDLIFE, BUOYS } from './config.js';
+import { WORLD, WILDLIFE, BUOYS, SCHOOLS } from './config.js';
 import { drawWreck, drawLighthouse, drawWindmill, drawVolcano, drawObservatory, drawBeacon } from './landmarks.js';
-import { drawHut, drawCamp, drawReef, drawSunkenSkiff, drawBuoy, drawGull, drawTramp, drawDolphin, drawSurfRing, drawPath } from './props.js';
+import { drawHut, drawCamp, drawReef, drawSunkenSkiff, drawBuoy, drawGull, drawTramp, drawDolphin, drawSurfRing, drawPath, drawCrate, drawKeeper, drawFishSchool } from './props.js';
 
 export class Camera {
   constructor(canvas) {
@@ -47,7 +47,8 @@ export function drawWorld(ctx, state, t) {
   ctx.fillRect(camera.x - 2200, camera.y - 2200, 4400, 4400);
 
   // Animated wave flecks (deterministic positions from world seed stream)
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  const golden = state.sky.golden();
+  ctx.strokeStyle = golden > 0.3 ? 'rgba(255,220,160,0.22)' : 'rgba(255,255,255,0.16)';
   ctx.lineWidth = 2;
   const viewW = state.canvas.width / camera.zoom;
   const viewH = state.canvas.height / camera.zoom;
@@ -103,6 +104,10 @@ export function drawWorld(ctx, state, t) {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    // Golden hour warms every coast: a soft amber tint laid over the whole island.
+    if (golden > 0.05) {
+      drawIslandShape(ctx, world, isl, 12, `rgba(255,150,60,${(0.14 * golden).toFixed(3)})`);
+    }
   }
 
   // Dirt footpaths: from each dock to its beacon, so every island reads as lived-in.
@@ -146,6 +151,8 @@ export function drawWorld(ctx, state, t) {
     if (isl.camp) drawables.push({ y: isl.camp.y, fn: () => drawCamp(ctx, isl.camp, t) });
     for (const reef of isl.reefs) drawables.push({ y: reef.y, fn: () => drawReef(ctx, reef, t) });
     if (isl.skiff) drawables.push({ y: isl.skiff.y, fn: () => drawSunkenSkiff(ctx, isl.skiff, t) });
+    if (isl.crate) drawables.push({ y: isl.crate.y, fn: () => drawCrate(ctx, isl.crate, t) });
+    if (isl.keeper) drawables.push({ y: isl.keeper.y, fn: () => drawKeeper(ctx, isl.keeper, t, state.sky.darkness()) });
   }
   // Landmarks & beacons & quest parts
   for (const lm of state.landmarkList()) {
@@ -160,10 +167,11 @@ export function drawWorld(ctx, state, t) {
   drawables.push({ y: state.boat.y, fn: () => drawBoat(ctx, state.boat, t) });
   if (!state.player.onBoat) drawables.push({ y: state.player.y, fn: () => drawPlayer(ctx, state.player, t) });
 
-  // The living channel: buoys, the tramp steamer, dolphins, all on fixed beats.
+  // The living channel: buoys, the tramp steamer, dolphins, fish schools, all on fixed beats.
   for (const buoy of BUOYS) drawables.push({ y: buoy.y, fn: () => drawBuoy(ctx, buoy, t) });
   drawables.push({ y: WILDLIFE.tramp.y, fn: () => drawTramp(ctx, WILDLIFE.tramp, t) });
   for (const dol of WILDLIFE.dolphins) drawables.push({ y: dol.y, fn: () => drawDolphin(ctx, dol, t) });
+  for (const school of SCHOOLS) drawables.push({ y: school.y, fn: () => drawFishSchool(ctx, school, t) });
   // Gulls above it all, each on its wheeling orbit.
   for (const gull of world.gulls) {
     const g = world.gullAt(gull, t);
@@ -176,19 +184,29 @@ export function drawWorld(ctx, state, t) {
   // Surf collars break against every coast, drawn over the props for a wet edge.
   for (const isl of world.islands) drawSurfRing(ctx, world, isl, t);
 
+  // The signal web: light columns on lit beacons, radio pulses chasing the arcs between them.
+  drawSignalWeb(ctx, state.quests, t);
+
   // Beacon name tags when the camera is zoomed out (the aerial photo labels the route).
+  // Drawn at a constant screen size: the label scales by 1/zoom so it stays legible
+  // even in the aerial photo's 0.31 framing.
   if (camera.zoom < 0.5) {
     ctx.save();
     ctx.font = 'bold 13px system-ui';
     ctx.textAlign = 'center';
+    const k = 1 / camera.zoom;
     for (const b of state.quests.beacons) {
-      ctx.fillStyle = 'rgba(10,20,30,0.6)';
-      const w = ctx.measureText(b.name).width + 12;
+      ctx.save();
+      ctx.translate(b.x, b.y - 92 * camera.zoom - 6);
+      ctx.scale(k, k);
+      const w = ctx.measureText(b.name).width + 14;
+      ctx.fillStyle = 'rgba(10,20,30,0.65)';
       ctx.beginPath();
-      ctx.roundRect(b.x - w / 2, b.y - 92, w, 20, 10);
+      ctx.roundRect(-w / 2, 0, w, 20, 10);
       ctx.fill();
       ctx.fillStyle = b.lit ? b.color : '#e8eef4';
-      ctx.fillText(b.name, b.x, b.y - 78);
+      ctx.fillText(b.name, 0, 15);
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -206,6 +224,53 @@ function drawIslandShape(ctx, world, isl, inset, color) {
   }
   ctx.closePath();
   ctx.fill();
+}
+
+// The low sun's warm track was moved to screen space (main.js's drawGoldenHour); the
+// water now catches its light through that path plus the warmed flecks above.
+
+// The signal web: every lit beacon throws a soft light column, and consecutive lit
+// beacons whisper to each other along dashed arcs with three pulses chasing the curve.
+function drawSignalWeb(ctx, quests, t) {
+  const lit = quests.beacons.filter((b) => b.lit);
+  if (lit.length === 0) return;
+  ctx.save();
+  for (const b of lit) {
+    const grad = ctx.createLinearGradient(b.x, b.y - 46, b.x, b.y - 230);
+    grad.addColorStop(0, 'rgba(255,240,190,0.55)');
+    grad.addColorStop(1, 'rgba(255,240,190,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(b.x - 9, b.y - 46);
+    ctx.lineTo(b.x - 28, b.y - 220);
+    ctx.lineTo(b.x + 28, b.y - 220);
+    ctx.lineTo(b.x + 9, b.y - 46);
+    ctx.closePath();
+    ctx.fill();
+  }
+  for (let i = 0; i + 1 < lit.length; i++) {
+    const A = lit[i], B = lit[i + 1];
+    const mx = (A.x + B.x) / 2;
+    const my = Math.min(A.y, B.y) - 150;
+    ctx.setLineDash([10, 9]);
+    ctx.strokeStyle = 'rgba(255,244,200,0.45)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y - 40);
+    ctx.quadraticCurveTo(mx, my, B.x, B.y - 40);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (let j = 0; j < 3; j++) {
+      const k = (t * 0.3 + j / 3) % 1;
+      const px = (1 - k) * (1 - k) * A.x + 2 * (1 - k) * k * mx + k * k * B.x;
+      const py = (1 - k) * (1 - k) * (A.y - 40) + 2 * (1 - k) * k * my + k * k * (B.y - 40);
+      ctx.fillStyle = 'rgba(255,233,138,0.95)';
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 function drawTree(ctx, tr, t) {
