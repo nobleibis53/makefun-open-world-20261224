@@ -123,6 +123,7 @@ export const SCHOOLS = [
   { x: 1750, y: 1750, ang: 0.5, n: 9, span: 90, period: 12, phase: 2.0 },
   { x: 2450, y: 1600, ang: -0.9, n: 11, span: 110, period: 14, phase: 5.5 },
   { x: 1450, y: 1000, ang: 2.7, n: 8, span: 80, period: 16, phase: 8.0 },
+  { x: 2350, y: 1700, ang: -0.3, n: 10, span: 95, period: 13, phase: 10.5 },
 ];
 
 export const SEED = 20261224; // fixed world seed: every run is identical

@@ -11,7 +11,7 @@ const shots = [
   ['crossing', '1-golden-crossing'],
   ['overview', '2-aerial-archipelago'],
   ['task', '3-salvage-wreck'],
-  ['progress', '4-beacons-progress'],
+  ['victory', '4-victory-home'],
 ];
 
 const browser = await chromium.launch();

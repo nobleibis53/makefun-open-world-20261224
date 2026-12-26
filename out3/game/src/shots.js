@@ -93,34 +93,31 @@ export function stageShot(state, t) {
     state.bannerT = 1.2;
     state.camera.targetZoom = 1.0;
     state.camera.snap(boat.x, boat.y);
-  } else if (shot === 'progress') {
-    // Three beacons burning at dusk, ostrich nearby, minimap chart half-drawn, salvage
-    // tally ticking, compass needle hunting the next target — the celebration shot.
-    state.sky.t = 172.4; // same golden hour as the cover, warm light on the lit beacons
-    state.quests.beacons[0].lit = true;
-    state.quests.beacons[1].lit = true;
-    state.quests.beacons[2].lit = true;
-    state.quests.parts[0].taken = true;
-    state.quests.parts[1].taken = true;
-    state.player.carriedPart = 2;
+  } else if (shot === 'victory') {
+    // The finale: all five beacons burning at golden hour, the repairman and his ostrich
+    // on Lantern Isle watching the rescue plane come in, SIGNAL RECEIVED over the strait.
+    state.sky.t = 172.4; // the same golden hour as the cover, now celebrating
+    for (const b of state.quests.beacons) b.lit = true;
+    for (const p of state.quests.parts) p.taken = true;
+    state.player.carriedPart = null;
+    state.quests.victory = true;
+    state.quests.victoryT = 1.8; // celebration band fully faded in
     state.player.x = 1600; state.player.y = 1500;
-    state.player.lastHeading = -0.8;
-    state.ostrich.x = state.player.x + 60;
-    state.ostrich.y = state.player.y + 24;
-    state.promptText = 'Repair the Lantern Isle Beacon';
-    for (let i = 0; i < 300; i++) {
+    state.player.facing = -2.2;  // watching the sky to the northwest
+    state.player.lastHeading = -2.2;
+    state.ostrich.x = state.player.x + 56;
+    state.ostrich.y = state.player.y + 26;
+    state.ostrich.manned = false;
+    for (let i = 0; i < 380; i++) {
       const x = 300 + rng() * 2600, y = 400 + rng() * 2200;
-      if (rng() < 0.75) state.world.explore(x, y);
+      if (rng() < 0.8) state.world.explore(x, y);
     }
-    state.quests.pushLog('Lantern Isle Beacon is LIT');
-    state.quests.pushLog('Found radio part #2 at Lantern Isle');
-    state.quests.pushLog('Found radio part #1 at Crash Cove');
-    state.bannerIsland = 1;   // "LANTERN ISLE" banner, freshly waded ashore
-    state.bannerT = 1.2;
+    state.quests.pushLog('All five beacons lit — rescue plane inbound!');
+    state.quests.pushLog('Starwatch Point Beacon is LIT');
+    state.quests.pushLog('Ember Rise Beacon is LIT');
     state.camera.snap(state.player.x, state.player.y);
-    // Beacon embers, frozen mid-rise
+    // Every beacon throws embers; a few firework bursts crackle over the celebration
     for (const b of state.quests.beacons) {
-      if (!b.lit) continue;
       for (let i = 0; i < 8; i++) {
         state.particles.push({
           x: b.x + (rng() - 0.5) * 20, y: b.y - 52 - rng() * 30,
@@ -128,6 +125,14 @@ export function stageShot(state, t) {
           kind: 'ember', color: b.color,
         });
       }
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = rng() * Math.PI * 2, r = 40 + rng() * 130;
+      state.particles.push({
+        x: 1600 + Math.cos(a) * r, y: 1350 + Math.sin(a) * r * 0.6,
+        vx: (rng() - 0.5) * 26, vy: -30 - rng() * 36, life: 1.6, age: rng() * 1.2,
+        kind: 'sparkle', color: ['#ffd75e', '#4cb8e2', '#e2574c'][i % 3],
+      });
     }
   }
 

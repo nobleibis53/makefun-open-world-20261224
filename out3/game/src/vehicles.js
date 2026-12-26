@@ -10,6 +10,7 @@ export class Boat {
     this.ang = dock.ang;
     this.vx = 0;
     this.vy = 0;
+    this.s = 1.22; // visual scale: the skiff reads as the protagonist, not a speck
     this.manned = false;
     this.wake = [];
     this.mooredAt = dock;

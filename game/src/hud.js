@@ -276,21 +276,36 @@ function drawToasts(ctx, state) {
 // Victory screen: plane flying over, all beacons burning.
 function drawVictory(ctx, state, t) {
   const a = Math.min(1, state.quests.victoryT / 1.5);
+  const W = state.canvas.width;
   ctx.save();
-  ctx.globalAlpha = a * 0.85;
-  ctx.fillStyle = 'rgba(8,14,22,0.7)';
-  ctx.fillRect(0, 0, state.canvas.width, state.canvas.height);
   ctx.globalAlpha = a;
+  // Slim celebration band across the top: the world stays bright behind it.
+  const bandY = 66;
+  ctx.fillStyle = 'rgba(8,14,22,0.72)';
+  ctx.beginPath();
+  ctx.roundRect(W / 2 - 250, bandY, 500, 60, 14);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,215,94,0.85)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.fillStyle = '#ffd75e';
-  ctx.font = 'bold 42px system-ui';
+  ctx.font = 'bold 24px system-ui';
   ctx.textAlign = 'center';
-  ctx.fillText('SIGNAL RECEIVED!', state.canvas.width / 2, state.canvas.height / 2 - 30);
+  ctx.fillText('SIGNAL RECEIVED!', W / 2, bandY + 27);
   ctx.fillStyle = '#e8eef4';
-  ctx.font = '16px system-ui';
-  ctx.fillText('All five beacons burn. The rescue plane is on its way.', state.canvas.width / 2, state.canvas.height / 2 + 6);
-  // Little plane crossing the screen
-  const px = ((t * 220) % (state.canvas.width + 300)) - 150;
-  const py = state.canvas.height / 2 - 90 + Math.sin(t * 2) * 8;
+  ctx.font = '12px system-ui';
+  ctx.fillText('All five beacons burn — the rescue plane is inbound.', W / 2, bandY + 47);
+  // Rescue plane cruising above the band, trailing a fading contrail
+  const px = ((t * 220) % (W + 300)) - 150;
+  const py = 152 + Math.sin(t * 2) * 8;
+  ctx.strokeStyle = 'rgba(232,238,244,0.55)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 9]);
+  ctx.beginPath();
+  ctx.moveTo(px - 28, py + 2);
+  ctx.lineTo(px - 190, py + 7);
+  ctx.stroke();
+  ctx.setLineDash([]);
   ctx.fillStyle = '#e8eef4';
   ctx.beginPath();
   ctx.ellipse(px, py, 22, 6, 0, 0, Math.PI * 2);

@@ -66,6 +66,9 @@ export function drawWorld(ctx, state, t) {
   }
   ctx.globalAlpha = 1;
 
+  // Cloud shadows glide over the strait, giving the open water depth and weather.
+  drawCloudShadows(ctx, t);
+
   // Islands: shallow rim then grass cap, both from the same bump ring so coasts match.
   for (const isl of world.islands) {
     // The shelving shallows under every coast: a wide translucent band beyond the sand.
@@ -226,6 +229,30 @@ function drawIslandShape(ctx, world, isl, inset, color) {
   ctx.fill();
 }
 
+// Slow cloud shadows drifting over the strait: three soft twin-lobe patches gliding
+// on their own beat, shading the water (islands paint back over them) for depth.
+function drawCloudShadows(ctx, t) {
+  const clouds = [
+    { x: 1500, y: 1780, rx: 330, ry: 130, ang: 0.3, drift: 30, phase: 1.2 },
+    { x: 2650, y: 1500, rx: 390, ry: 150, ang: -0.2, drift: 38, phase: 4.0 },
+    { x: 1050, y: 1150, rx: 300, ry: 120, ang: 0.1, drift: 24, phase: 7.1 },
+  ];
+  ctx.save();
+  for (const c of clouds) {
+    const sway = Math.sin(t * 0.05 + c.phase);
+    const dx = Math.cos(c.ang) * sway * c.drift;
+    const dy = Math.sin(c.ang) * sway * c.drift;
+    ctx.fillStyle = 'rgba(6,18,30,0.12)';
+    ctx.beginPath();
+    ctx.ellipse(c.x + dx, c.y + dy, c.rx, c.ry, c.ang, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(c.x + dx + c.rx * 0.45, c.y + dy + 20, c.rx * 0.6, c.ry * 0.7, c.ang, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 // The low sun's warm track was moved to screen space (main.js's drawGoldenHour); the
 // water now catches its light through that path plus the warmed flecks above.
 
@@ -324,6 +351,7 @@ export function drawBoat(ctx, boat, t) {
   ctx.save();
   ctx.translate(boat.x, boat.y);
   ctx.rotate(boat.ang);
+  ctx.scale(boat.s ?? 1, boat.s ?? 1);
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
   ctx.beginPath();
   ctx.ellipse(0, 5, 24, 9, 0, 0, Math.PI * 2);
@@ -337,6 +365,24 @@ export function drawBoat(ctx, boat, t) {
   ctx.fill();
   ctx.fillStyle = '#7a5230';
   ctx.fillRect(-6, -3, 12, 6);
+  // The repairman at the tiller — drawn oversized so the protagonist reads even
+  // when the screenshot is shrunk into the contact sheet.
+  ctx.save();
+  ctx.translate(-4.5, -4);
+  ctx.scale(1.5, 1.5);
+  ctx.fillStyle = '#e2574c';
+  ctx.beginPath();
+  ctx.roundRect(-4.5, -11, 9, 11, 4);
+  ctx.fill();
+  ctx.fillStyle = '#f2d3ad';
+  ctx.beginPath();
+  ctx.arc(0, -14, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2c3a55';
+  ctx.beginPath();
+  ctx.arc(0, -15, 4.2, Math.PI, 0);
+  ctx.fill();
+  ctx.restore();
   // Tiny sail mast
   ctx.strokeStyle = '#5c4024';
   ctx.lineWidth = 2;
